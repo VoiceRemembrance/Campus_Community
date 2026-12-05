@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: ccc-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ccc_dev
+      POSTGRES_PASSWORD: ccc_local_dev_password
+      POSTGRES_DB: campus_community_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - ccc_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ccc_dev -d campus_community_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+volumes:
+  ccc_postgres_data:

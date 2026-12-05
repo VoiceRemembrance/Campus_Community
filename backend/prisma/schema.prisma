@@ -1,0 +1,206 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+enum Role {
+  STUDENT
+  ADMIN
+}
+
+enum MembershipStatus {
+  ACTIVE
+}
+
+enum RegistrationStatus {
+  REGISTERED
+  CANCELLED
+  ATTENDED
+}
+
+enum NotificationType {
+  ANNOUNCEMENT
+  EVENT
+  CLUB
+  SYSTEM
+}
+
+enum ContentType {
+  ANNOUNCEMENT
+  EVENT
+  RESOURCE
+  DISCUSSION
+}
+
+model User {
+  id String @id @default(uuid()) @db.Uuid
+  name String @db.VarChar(100)
+  email String @unique @db.VarChar(254)
+  passwordHash String
+  role Role @default(STUDENT)
+  avatarUrl String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  memberships ClubMembership[]
+  announcements Announcement[] @relation("AnnouncementAuthor")
+  eventsCreated Event[] @relation("EventCreator")
+  registrations EventRegistration[]
+  resources Resource[] @relation("ResourceUploader")
+  discussions Discussion[]
+  comments Comment[]
+  notifications Notification[]
+  bookmarks Bookmark[]
+  refreshTokens RefreshToken[]
+  passwordTokens PasswordResetToken[]
+  deviceTokens DeviceToken[]
+}
+model Club {
+  id String @id @default(uuid()) @db.Uuid
+  name String @unique @db.VarChar(120)
+  description String
+  category String @db.VarChar(80)
+  imageUrl String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  memberships ClubMembership[]
+}
+model ClubMembership {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  clubId String @db.Uuid
+  status MembershipStatus @default(ACTIVE)
+  joinedAt DateTime @default(now())
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  club Club @relation(fields:[clubId],references:[id],onDelete:Cascade)
+  @@unique([userId,clubId])
+  @@index([clubId])
+}
+model Announcement {
+  id String @id @default(uuid()) @db.Uuid
+  authorId String @db.Uuid
+  title String @db.VarChar(180)
+  body String
+  category String @db.VarChar(80)
+  published Boolean @default(false)
+  publishedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  author User @relation("AnnouncementAuthor",fields:[authorId],references:[id])
+  @@index([published,publishedAt])
+}
+model Event {
+  id String @id @default(uuid()) @db.Uuid
+  creatorId String @db.Uuid
+  title String @db.VarChar(180)
+  description String
+  venue String @db.VarChar(180)
+  startsAt DateTime
+  endsAt DateTime?
+  capacity Int?
+  published Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  creator User @relation("EventCreator",fields:[creatorId],references:[id])
+  registrations EventRegistration[]
+  @@index([published,startsAt])
+}
+model EventRegistration {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  eventId String @db.Uuid
+  status RegistrationStatus @default(REGISTERED)
+  createdAt DateTime @default(now())
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  event Event @relation(fields:[eventId],references:[id],onDelete:Cascade)
+  @@unique([userId,eventId])
+  @@index([eventId,status])
+}
+model Resource {
+  id String @id @default(uuid()) @db.Uuid
+  uploaderId String @db.Uuid
+  title String @db.VarChar(180)
+  description String?
+  category String @db.VarChar(80)
+  fileUrl String
+  mimeType String
+  createdAt DateTime @default(now())
+  uploader User @relation("ResourceUploader",fields:[uploaderId],references:[id])
+  @@index([category,createdAt])
+}
+model Discussion {
+  id String @id @default(uuid()) @db.Uuid
+  authorId String @db.Uuid
+  title String @db.VarChar(180)
+  body String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  author User @relation(fields:[authorId],references:[id])
+  comments Comment[]
+  @@index([createdAt])
+}
+model Comment {
+  id String @id @default(uuid()) @db.Uuid
+  discussionId String @db.Uuid
+  authorId String @db.Uuid
+  parentId String? @db.Uuid
+  body String
+  createdAt DateTime @default(now())
+  discussion Discussion @relation(fields:[discussionId],references:[id],onDelete:Cascade)
+  author User @relation(fields:[authorId],references:[id])
+  parent Comment? @relation("CommentReplies",fields:[parentId],references:[id],onDelete:Cascade)
+  replies Comment[] @relation("CommentReplies")
+  @@index([discussionId,createdAt])
+}
+model Notification {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  type NotificationType
+  title String @db.VarChar(180)
+  body String
+  isRead Boolean @default(false)
+  createdAt DateTime @default(now())
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  @@index([userId,isRead,createdAt])
+}
+model Bookmark {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  contentType ContentType
+  contentId String @db.Uuid
+  createdAt DateTime @default(now())
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  @@unique([userId,contentType,contentId])
+  @@index([contentType,contentId])
+}
+model RefreshToken {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  tokenHash String @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  @@index([userId,expiresAt])
+}
+model PasswordResetToken {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  tokenHash String @unique
+  expiresAt DateTime
+  usedAt DateTime?
+  createdAt DateTime @default(now())
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+}
+model DeviceToken {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  token String @unique
+  platform String @db.VarChar(20)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  @@index([userId])
+}
