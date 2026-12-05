@@ -17,6 +17,10 @@ export default function StudentTabs() {
       <Tabs.Screen name="events" options={{ title: "Events", tabBarIcon: ({ color, size }) => <CalendarDays color={color} size={size}/> }}/>
       <Tabs.Screen name="search" options={{ title: "Search", tabBarIcon: ({ color, size }) => <Search color={color} size={size}/> }}/>
       <Tabs.Screen name="profile" options={{ title: "Profile", tabBarIcon: ({ color, size }) => <UserRound color={color} size={size}/> }}/>
+      <Tabs.Screen name="announcements" options={{ href: null }}/>
+      <Tabs.Screen name="resources" options={{ href: null }}/>
+      <Tabs.Screen name="discussions" options={{ href: null }}/>
+      <Tabs.Screen name="bookmarks" options={{ href: null }}/>
     </Tabs>
   );
 }

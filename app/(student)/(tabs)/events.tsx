@@ -1,44 +1,28 @@
-import React from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
-import { CalendarDays, MapPin, Clock, Users } from "lucide-react-native";
-import { Screen } from "../../../components/Screen";
-import { events } from "../../../data/mock";
-import { colors } from "../../../theme/colors";
+import React,{useCallback,useEffect,useState} from "react";
+import {ActivityIndicator,Alert,Image,Modal,Pressable,RefreshControl,ScrollView,StyleSheet,Text,TextInput,View} from "react-native";
+import {CalendarDays,MapPin,Clock,Users,Search,X} from "lucide-react-native";
+import {Screen} from "../../../components/Screen";
+import {CampusEvent,cancelEventRegistration,getEvent,getEvents,getMyEvents,registerEvent} from "../../../src/services/api";
+import {colors} from "../../../theme/colors";
 
-export default function EventsScreen() {
-  return (
-    <Screen contentStyle={styles.content}>
-      <View><Text style={styles.eyebrow}>CAMPUS CALENDAR</Text><Text style={styles.title}>Events & activities</Text><Text style={styles.subtitle}>Find something exciting to be part of.</Text></View>
-      {events.map(event => (
-        <View key={event.id} style={styles.card}>
-          <View style={[styles.banner, { backgroundColor: event.color }]}><CalendarDays color={colors.navy} size={28}/><Text style={styles.date}>{event.date}</Text></View>
-          <View style={styles.body}>
-            <Text style={styles.category}>{event.category.toUpperCase()} · {event.club}</Text>
-            <Text style={styles.name}>{event.title}</Text>
-            <View style={styles.meta}><Clock size={14} color={colors.muted}/><Text style={styles.metaText}>{event.time}</Text><MapPin size={14} color={colors.muted}/><Text style={styles.metaText}>{event.venue}</Text></View>
-            <View style={styles.bottom}><View style={styles.attendees}><Users size={14} color={colors.muted}/><Text style={styles.metaText}>{event.attendees} interested</Text></View><Pressable style={styles.button} onPress={() => Alert.alert("Preview mode", "Event registration will be connected to the backend.")}><Text style={styles.buttonText}>View event</Text></Pressable></View>
-          </View>
-        </View>
-      ))}
-    </Screen>
-  );
+export default function EventsScreen(){
+ const [items,setItems]=useState<CampusEvent[]>([]),[query,setQuery]=useState(""),[period,setPeriod]=useState<"upcoming"|"past"|"all"|"mine">("upcoming"),[loading,setLoading]=useState(true),[refreshing,setRefreshing]=useState(false),[error,setError]=useState(""),[selected,setSelected]=useState<CampusEvent|null>(null),[busy,setBusy]=useState(false);
+ const load=useCallback(async()=>{try{setError("");const params={period:period==="mine"?"all" as const:period,limit:100,search:query.trim()||undefined};const result=period==="mine"?await getMyEvents(params):await getEvents(params);setItems(result.items);}catch(e){setError(e instanceof Error?e.message:"Unable to load events.");}finally{setLoading(false);setRefreshing(false);}},[period,query]);
+ useEffect(()=>{setLoading(true);const t=setTimeout(()=>void load(),250);return()=>clearTimeout(t);},[load]);
+ const open=async(event:CampusEvent)=>{try{setSelected(await getEvent(event.id));}catch(e){Alert.alert("Unable to open event",e instanceof Error?e.message:"Please try again.");}};
+ const toggle=async(event:CampusEvent)=>{if(busy)return;setBusy(true);try{if(event.isRegistered)await cancelEventRegistration(event.id);else await registerEvent(event.id);const detail=await getEvent(event.id);setSelected(detail);setItems(xs=>xs.map(x=>x.id===event.id?detail:x));Alert.alert(event.isRegistered?"Registration cancelled":"You're registered",event.isRegistered?"Your event registration was cancelled.":"Your place at this event is confirmed.");}catch(e){Alert.alert("Registration update failed",e instanceof Error?e.message:"Please try again.");}finally{setBusy(false);}};
+ return <Screen contentStyle={styles.content}>
+  <View><Text style={styles.eyebrow}>CAMPUS CALENDAR</Text><Text style={styles.title}>Events & activities</Text><Text style={styles.subtitle}>Find something exciting to be part of.</Text></View>
+  <View style={styles.search}><Search size={17} color={colors.muted}/><TextInput value={query} onChangeText={setQuery} placeholder="Search events..." placeholderTextColor="#98A3B3" style={styles.searchInput}/></View>
+  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>{(["upcoming","past","all","mine"] as const).map(key=><Pressable key={key} onPress={()=>setPeriod(key)} style={[styles.filter,period===key&&styles.activeFilter]}><Text style={[styles.filterText,period===key&&styles.activeFilterText]}>{key==="mine"?"My events":key[0].toUpperCase()+key.slice(1)}</Text></Pressable>)}</ScrollView>
+  <View style={styles.row}><Text style={styles.count}>{items.length} EVENTS</Text><Pressable onPress={()=>{setRefreshing(true);void load();}}><Text style={styles.link}>Refresh</Text></Pressable></View>
+  <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={()=>{setRefreshing(true);void load();}} tintColor={colors.navy}/>} contentContainerStyle={styles.list}>
+   {loading?<ActivityIndicator color={colors.navy} style={{marginTop:30}}/>:error?<View style={styles.state}><Text style={styles.error}>{error}</Text><Pressable onPress={()=>{setLoading(true);void load();}}><Text style={styles.link}>Try again</Text></Pressable></View>:items.length===0?<Text style={styles.empty}>No events to show.</Text>:items.map(event=><Pressable key={event.id} style={styles.card} onPress={()=>void open(event)}>
+    <View style={styles.banner}><CalendarDays color={colors.navy} size={26}/><Text style={styles.date}>{new Date(event.startsAt).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}</Text></View>
+    <View style={styles.body}><Text style={styles.name}>{event.title}</Text><Text style={styles.desc} numberOfLines={2}>{event.description}</Text><View style={styles.meta}><Clock size={14} color={colors.muted}/><Text style={styles.metaText}>{new Date(event.startsAt).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}</Text><MapPin size={14} color={colors.muted}/><Text style={styles.metaText}>{event.venue}</Text></View><View style={styles.row}><View style={styles.meta}><Users size={14} color={colors.muted}/><Text style={styles.metaText}>{event.registrationCount} registered{event.capacity?` / ${event.capacity}`:""}</Text></View><Text style={styles.link}>{event.isRegistered?"Registered · Details":"View event"}</Text></View></View>
+   </Pressable>)}
+  </ScrollView>
+  <Modal visible={!!selected} transparent animationType="slide" onRequestClose={()=>setSelected(null)}><View style={styles.scrim}><View style={styles.modal}><Pressable style={styles.close} onPress={()=>setSelected(null)}><X size={21} color={colors.navy}/></Pressable><ScrollView><Text style={styles.eyebrow}>EVENT DETAILS</Text><Text style={styles.modalTitle}>{selected?.title}</Text><Text style={styles.desc}>{selected?.description}</Text><Text style={styles.modalMeta}><Clock size={14} color={colors.muted}/> {selected&&new Date(selected.startsAt).toLocaleString()}</Text><Text style={styles.modalMeta}><MapPin size={14} color={colors.muted}/> {selected?.venue}</Text><Text style={styles.modalMeta}><Users size={14} color={colors.muted}/> {selected?.registrationCount} registered{selected?.capacity?` · capacity ${selected.capacity}`:""}</Text>{selected&&<Pressable disabled={busy||(!selected.isRegistered&&selected.capacity!==null&&selected.registrationCount>=selected.capacity)} style={[styles.action,(selected.isRegistered||selected.capacity!==null&&selected.registrationCount>=selected.capacity)&&styles.disabled]} onPress={()=>void toggle(selected)}><Text style={styles.actionText}>{busy?"Please wait...":selected.isRegistered?"Cancel registration":selected.capacity!==null&&selected.registrationCount>=selected.capacity?"Event full":"Register for event"}</Text></Pressable>}</ScrollView></View></View></Modal>
+ </Screen>;
 }
-
-const styles = StyleSheet.create({
-  content: { paddingTop: 12, gap: 18 },
-  eyebrow: { color: "#4264D8", fontSize: 10, fontWeight: "900", letterSpacing: 1.8 },
-  title: { color: colors.navy, fontSize: 28, fontWeight: "900", marginTop: 6 },
-  subtitle: { color: colors.muted, fontSize: 13, marginTop: 5 },
-  card: { backgroundColor: colors.white, borderRadius: 20, overflow: "hidden" },
-  banner: { height: 88, padding: 18, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  date: { color: colors.navy, fontSize: 16, fontWeight: "900" },
-  body: { padding: 16, gap: 9 },
-  category: { color: "#68778D", fontSize: 9, fontWeight: "900", letterSpacing: 1 },
-  name: { color: colors.navy, fontSize: 17, fontWeight: "900" },
-  meta: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
-  metaText: { color: colors.muted, fontSize: 10 },
-  bottom: { borderTopWidth: 1, borderTopColor: "#EDF0F5", paddingTop: 12, marginTop: 4, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  attendees: { flexDirection: "row", alignItems: "center", gap: 5 },
-  button: { backgroundColor: colors.navy, borderRadius: 11, paddingHorizontal: 14, paddingVertical: 9 },
-  buttonText: { color: colors.white, fontSize: 11, fontWeight: "800" },
-});
+const styles=StyleSheet.create({content:{paddingTop:12,gap:16},eyebrow:{color:"#4264D8",fontSize:10,fontWeight:"900",letterSpacing:1.8},title:{color:colors.navy,fontSize:28,fontWeight:"900",marginTop:6},subtitle:{color:colors.muted,fontSize:13,marginTop:5},search:{height:48,backgroundColor:colors.white,borderRadius:14,paddingHorizontal:13,flexDirection:"row",alignItems:"center",gap:9},searchInput:{flex:1,color:colors.navy},filters:{gap:8},filter:{paddingHorizontal:13,paddingVertical:8,borderRadius:18,backgroundColor:colors.white},activeFilter:{backgroundColor:colors.navy},filterText:{color:colors.navy,fontWeight:"700",fontSize:12},activeFilterText:{color:colors.white},row:{flexDirection:"row",justifyContent:"space-between",alignItems:"center"},count:{color:colors.muted,fontSize:10,fontWeight:"900",letterSpacing:1.1},link:{color:"#4264D8",fontWeight:"800",fontSize:11},list:{gap:14,paddingBottom:28},card:{backgroundColor:colors.white,borderRadius:20,overflow:"hidden"},banner:{height:76,padding:16,backgroundColor:colors.cyan,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},date:{color:colors.navy,fontSize:15,fontWeight:"900"},body:{padding:15,gap:9},name:{color:colors.navy,fontSize:16,fontWeight:"900"},desc:{color:colors.muted,fontSize:12,lineHeight:18},meta:{flexDirection:"row",alignItems:"center",gap:6,flexWrap:"wrap"},metaText:{color:colors.muted,fontSize:10},empty:{textAlign:"center",color:colors.muted,padding:22},state:{alignItems:"center",gap:12,padding:20},error:{color:"#A33B3B",textAlign:"center"},scrim:{flex:1,backgroundColor:"rgba(10,20,40,.45)",justifyContent:"flex-end"},modal:{maxHeight:"82%",backgroundColor:colors.white,borderTopLeftRadius:24,borderTopRightRadius:24,padding:22,paddingBottom:36,gap:14},close:{alignSelf:"flex-end",padding:6},modalTitle:{fontSize:24,fontWeight:"900",color:colors.navy,marginVertical:10},modalMeta:{color:colors.muted,marginTop:15},action:{marginTop:25,backgroundColor:colors.navy,borderRadius:14,padding:15,alignItems:"center"},disabled:{backgroundColor:"#8993A2"},actionText:{color:colors.white,fontWeight:"800"}});

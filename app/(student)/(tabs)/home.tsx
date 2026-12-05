@@ -1,15 +1,18 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Alert } from "react-native";
 import { StyleSheet, Text, View, Pressable } from "react-native";
 import { Bell, Users, CalendarDays, BookOpen, MessageCircle, Megaphone, ArrowRight } from "lucide-react-native";
 import { Screen } from "../../../components/Screen";
 import { SectionTitle } from "../../../components/SectionTitle";
 import { InfoCard } from "../../../components/InfoCard";
-import { announcements, events } from "../../../data/mock";
+import { events } from "../../../data/mock";
+import { Announcement, getAnnouncements } from "../../../src/services/api";
 import { colors } from "../../../theme/colors";
 import { router } from "expo-router";
 
 export default function HomeScreen() {
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  useEffect(() => { getAnnouncements({ limit: 2 }).then(result => setAnnouncements(result.items)).catch(() => setAnnouncements([])); }, []);
   return (
     <Screen contentStyle={styles.content}>
       <View style={styles.header}>
@@ -28,17 +31,18 @@ export default function HomeScreen() {
         <InfoCard title="Events" subtitle="What's happening" color={colors.cyan} icon={<CalendarDays color={colors.navy} size={21}/>} onPress={() => router.push("/(student)/(tabs)/events")}/>
       </View>
       <View style={styles.grid}>
-        <InfoCard title="Resources" subtitle="Learn and share" color={colors.lavender} icon={<BookOpen color={colors.navy} size={21}/>} onPress={() => Alert.alert("Resources", "The resources module will be implemented in the next frontend milestone.")}/>
-        <InfoCard title="Discussions" subtitle="Ask and connect" color="#EBCB9A" icon={<MessageCircle color={colors.navy} size={21}/>} onPress={() => Alert.alert("Discussions", "The discussions module will be implemented in the next frontend milestone.")}/>
+        <InfoCard title="Resources" subtitle="Learn and share" color={colors.lavender} icon={<BookOpen color={colors.navy} size={21}/>} onPress={() => router.push("/(student)/(tabs)/resources" as never)}/>
+        <InfoCard title="Discussions" subtitle="Ask and connect" color="#EBCB9A" icon={<MessageCircle color={colors.navy} size={21}/>} onPress={() => router.push("/(student)/(tabs)/discussions" as never)}/>
       </View>
-      <SectionTitle title="Latest announcements" action="See all"/>
-      {announcements.slice(0, 2).map(item => (
-        <View key={item.id} style={styles.announcement}>
-          <View style={[styles.announcementMark, { backgroundColor: item.color }]}><Megaphone color={colors.navy} size={19}/></View>
-          <View style={{ flex: 1, gap: 4 }}><Text style={styles.category}>{item.category.toUpperCase()} · {item.date}</Text><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.cardBody} numberOfLines={2}>{item.body}</Text></View>
+      <Pressable onPress={() => router.push("/(student)/(tabs)/announcements" as never)}><SectionTitle title="Latest announcements" action="See all"/></Pressable>
+      {announcements.map(item => (
+        <Pressable key={item.id} style={styles.announcement} onPress={() => router.push("/(student)/(tabs)/announcements" as never)}>
+          <View style={[styles.announcementMark, { backgroundColor: colors.lightGreen }]}><Megaphone color={colors.navy} size={19}/></View>
+          <View style={{ flex: 1, gap: 4 }}><Text style={styles.category}>{item.category.toUpperCase()} · {new Date(item.publishedAt || item.createdAt).toLocaleDateString()}</Text><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.cardBody} numberOfLines={2}>{item.body}</Text></View>
           <ArrowRight color={colors.muted} size={17}/>
-        </View>
+        </Pressable>
       ))}
+      {announcements.length === 0 && <Text style={styles.cardBody}>No announcements at the moment.</Text>}
       <SectionTitle title="Upcoming events" action="See all"/>
       {events.slice(0, 2).map(item => (
         <View key={item.id} style={styles.event}>

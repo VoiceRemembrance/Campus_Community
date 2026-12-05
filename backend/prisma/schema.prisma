@@ -29,6 +29,7 @@ enum NotificationType {
 }
 
 enum ContentType {
+  CLUB
   ANNOUNCEMENT
   EVENT
   RESOURCE

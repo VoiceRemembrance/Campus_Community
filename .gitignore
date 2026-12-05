@@ -39,3 +39,19 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Backend environment files
+backend/.env
+backend/.env.*
+!backend/.env.example
+
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+.expo/

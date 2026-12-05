@@ -5,19 +5,25 @@ import { Screen } from "../../components/Screen";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { colors } from "../../theme/colors";
 import { radius } from "../../theme/spacing";
+import { register as apiRegister } from "../../src/services/api";
 
 export default function RegisterScreen() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
-  function handleRegister() {
-    if (!name.trim() || !email.trim() || password.length < 8) {
+  async function handleRegister() {
+    if (!name.trim() || !/^\S+@\S+\.\S+$/.test(email.trim()) || password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
       Alert.alert("Check your details", "Enter your name, a valid email and a password of at least 8 characters.");
       return;
     }
-    Alert.alert("Frontend preview", "Registration and email verification will be implemented with the backend.");
-    router.replace("/(student)/(tabs)/home");
+    if (password !== confirmPassword) { Alert.alert("Check your details", "Passwords do not match."); return; }
+    if (isLoading) return;
+    try { setIsLoading(true); await apiRegister(name.trim(), email.trim().toLowerCase(), password); router.replace("/(student)/(tabs)/home"); }
+    catch (error) { Alert.alert("Registration failed", error instanceof Error ? error.message : "Please try again."); }
+    finally { setIsLoading(false); }
   }
 
   return (
@@ -35,7 +41,9 @@ export default function RegisterScreen() {
         <TextInput value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" style={styles.input} placeholderTextColor="#9AA5B5"/>
         <Text style={styles.label}>Password</Text>
         <TextInput value={password} onChangeText={setPassword} placeholder="At least 8 characters" secureTextEntry style={styles.input} placeholderTextColor="#9AA5B5"/>
-        <PrimaryButton title="Create Account" onPress={handleRegister}/>
+        <Text style={styles.label}>Confirm password</Text>
+        <TextInput value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Re-enter your password" secureTextEntry style={styles.input} placeholderTextColor="#9AA5B5"/>
+        <PrimaryButton title={isLoading ? "Creating Account..." : "Create Account"} onPress={handleRegister}/>
       </View>
       <Text style={styles.note}>By continuing, you agree to the platform's terms and community guidelines.</Text>
     </Screen>

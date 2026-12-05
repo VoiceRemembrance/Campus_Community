@@ -13,5 +13,14 @@
     "**/*.tsx",
     ".expo/types/**/*.ts",
     "expo-env.d.ts"
+  ],
+  "exclude": [
+    "components/components/**",
+    "database/**",
+    "src/auth.ts",
+    "src/config.ts",
+    "src/middleware.ts",
+    "src/prisma.ts",
+    "src/server.ts"
   ]
 }
