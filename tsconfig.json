@@ -15,6 +15,7 @@
     "expo-env.d.ts"
   ],
   "exclude": [
+    "backend/**",
     "components/components/**",
     "database/**",
     "src/auth.ts",
