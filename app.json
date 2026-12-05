@@ -40,6 +40,16 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "cf6aff9e-70dc-45af-b435-854c2c0b5dd0"
+      }
     }
   }
 }
