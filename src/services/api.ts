@@ -1,7 +1,10 @@
 import * as SecureStore from "expo-secure-store";
 
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, "");
-if (!process.env.EXPO_PUBLIC_API_URL) throw new Error("EXPO_PUBLIC_API_URL must be configured");
+const configuredApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, "");
+if (!configuredApiUrl) throw new Error("EXPO_PUBLIC_API_URL must be configured");
+// Accept either the API origin or its versioned base, but keep exactly one prefix.
+const API_ORIGIN = configuredApiUrl.replace(/(?:\/api\/v1)+$/i, "");
+const API_BASE_URL = `${API_ORIGIN}/api/v1`;
 
 const ACCESS_TOKEN_KEY = "access_token";
 const REFRESH_TOKEN_KEY = "refresh_token";
@@ -30,8 +33,29 @@ async function clearTokens() {
 }
 async function rawRequest<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${endpoint}`, { ...options, headers: { "Content-Type": "application/json", ...options.headers } });
-  const result = await response.json() as ApiResponse<T>;
-  if (!response.ok || !result.success) throw Object.assign(new Error(result.message || "Request failed"), { status: response.status });
+  const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
+  const body = await response.text();
+  let result: ApiResponse<T> | undefined;
+  if (contentType.includes("application/json") || contentType.includes("+json")) {
+    try { result = JSON.parse(body) as ApiResponse<T>; } catch { /* handled as a non-JSON response below */ }
+  }
+
+  if (!response.ok) {
+    const jsonMessage = result && typeof result.message === "string" ? result.message : "";
+    const textMessage = body.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
+      .replace(/<[^>]*>/g, " ").replace(/&nbsp;|&#160;/gi, " ")
+      .replace(/&amp;/gi, "&").replace(/\s+/g, " ").trim().slice(0, 240);
+    const detail = jsonMessage || textMessage || response.statusText || "Request failed";
+    throw Object.assign(new Error(`Request failed (HTTP ${response.status}): ${detail}`), { status: response.status });
+  }
+
+  if (!result || typeof result !== "object") {
+    throw Object.assign(new Error(`The API returned an invalid response (HTTP ${response.status}).`), { status: response.status });
+  }
+  if (!result.success) {
+    throw Object.assign(new Error(result.message || `Request failed (HTTP ${response.status}).`), { status: response.status });
+  }
   return result.data;
 }
 async function refreshAccessToken(): Promise<string | null> {

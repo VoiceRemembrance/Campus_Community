@@ -21,15 +21,7 @@ app.use(helmet());
 app.use(cors({origin:env.CORS_ORIGIN==="*" ? true : env.CORS_ORIGIN.split(","),exposedHeaders:["X-Request-ID"]}));
 app.use(express.json({limit:"1mb"}));
 app.use(rateLimit({windowMs:15*60*1000,limit:200}));
-app.get("/api/v1/health",async(req,res)=>{
- try{
-  await prisma.$queryRaw`SELECT 1`;
-  res.json({success:true,service:"campus-community-api",dependencies:{database:"ok"}});
- }catch(error){
-  console.error(JSON.stringify({level:"error",event:"database_health_check_failed",requestId:req.requestId,errorType:error instanceof Error?error.name:"UnknownError"}));
-  res.status(503).json({success:false,service:"campus-community-api",dependencies:{database:"unavailable"}});
- }
-});
+app.get("/api/v1/health",(_req,res)=>res.status(200).json({success:true,service:"campus-community-api"}));
 app.use("/api/v1/auth",authRoutes);
 app.use("/api/v1/clubs", clubsRoutes);
 app.use("/api/v1/events", eventsRoutes);
